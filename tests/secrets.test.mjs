@@ -117,6 +117,24 @@ for (const placeholder of placeholders) {
   });
 }
 
+for (const weak of [
+  'changemechangeme', 'change-me-change-me', 'passwordpassword', 'abababababababab', 'XxXxXxXxXxXxXxXx',
+  'changeme12345678', 'password-1234567890', 'your_api_key_here_1234', '1234567890123456', '0123456789012345'
+]) {
+  test('secret rejects padded placeholder ' + JSON.stringify(weak), () => {
+    const error = validationError(() => defineEnv({ TOKEN: t.secret() }, { TOKEN: weak }));
+    assertIssue(error, 'TOKEN', CODE.SECRET);
+    assertNoText(error.message, weak);
+  });
+}
+
+test('secret keeps values that only contain a placeholder word or digits', () => {
+  for (const secret of ['changeme-9fK2xQ7vLm4T', '4929103847561028', 'correct horse battery staple']) {
+    assert.equal(defineEnv({ TOKEN: t.secret() }, { TOKEN: secret }).TOKEN.reveal(), secret);
+  }
+  assert.equal(defineEnv({ PIN: t.secret({ minLength: 4 }) }, { PIN: '1212' }).PIN.reveal(), '1212');
+});
+
 for (const repeated of ['aaaaaaaaaaaaaaaa', 'xxxxxxxxxxxxxxxx', '0000000000000000', '----------------']) {
   test('secret rejects repeated single character input', () => {
     const error = validationError(() => defineEnv(
