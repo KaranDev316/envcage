@@ -94,7 +94,7 @@ Strict string validator.
 
 #### `t.secret(options?)`
 
-Strict secret validator. The default `minLength` is 16. It rejects leading or trailing whitespace, repeated single-character values and obvious placeholders such as `changeme`, `secret`, `password`, `todo`, `example` and `your-key-here`.
+Strict secret validator. The default `minLength` is 16. It rejects leading or trailing whitespace, repeated single-character values and obvious placeholders such as `changeme`, `secret`, `password`, `todo`, `example` and `your-key-here`. A placeholder followed only by digits is rejected too, and so are values of 16 or more characters that repeat a shorter text or count up.
 
 The return value is a `SecretString`:
 
