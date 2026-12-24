@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esm, validationError, assertIssue } from './helpers.mjs';
+import { esm, validationError, assertIssue, assertNoText } from './helpers.mjs';
 
 const { defineEnv, t, CODE } = esm;
 
@@ -399,6 +399,32 @@ for (const input of durationRejected) {
     assert.ok([CODE.DURATION, CODE.RANGE, CODE.CONTROL_CHARACTER].includes(error.issues[0].code));
   });
 }
+
+test('durationMs scales decimal segments exactly before adding them', () => {
+  assert.equal(parseOne(t.durationMs(), '0.001s'), 1);
+  assert.equal(parseOne(t.durationMs(), '1.001s 2ms'), 1003);
+  assert.equal(parseOne(t.durationMs(), '0.25h 0.5m 0.125s 1ms'), 930126);
+  // Converting the seconds to Number first loses one millisecond here.
+  assert.equal(parseOne(t.durationMs(), '9007199254740.989s 1ms'), Number.MAX_SAFE_INTEGER - 1);
+  assert.equal(parseOne(t.durationMs(), '9007199254740.989s 2ms'), Number.MAX_SAFE_INTEGER);
+  assert.equal(parseOne(t.durationMs(), '9007199254740.991s'), Number.MAX_SAFE_INTEGER);
+});
+
+test('durationMs rejects inexact, repeated and overflowing segments without echoing input', () => {
+  for (const [input, code] of [
+    ['0.0001s', CODE.DURATION],
+    ['1s 0.001ms', CODE.DURATION],
+    ['1.5ms 0.0005s', CODE.DURATION],
+    ['1.25s 2S', CODE.DURATION],
+    ['3ms 1s 4MS', CODE.DURATION],
+    ['9007199254740.989s 3ms', CODE.RANGE],
+    ['9007199254740.992s', CODE.RANGE]
+  ]) {
+    const error = rejectOne(t.durationMs(), input, code);
+    assertNoText(error.message, input);
+    assertNoText(JSON.stringify(error.issues), input);
+  }
+});
 
 test('durationMs enforces min and max', () => {
   rejectOne(t.durationMs({ min: 1000 }), '999ms', CODE.RANGE);
