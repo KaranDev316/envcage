@@ -229,6 +229,8 @@ for (const [name, entry, accepted, rejected] of [
   ['an IPv6 literal', '[2001:DB8::1]', ['https://[2001:db8::1]/', 'https://[2001:0DB8:0:0:0:0:0:1]:8443/'], ['https://[2001:db8::2]/']],
   ['an IPv6 entry without brackets', '::1', [], ['https://[::1]/']],
   ['an uncompressed IPv6 entry', '[0:0:0:0:0:0:0:1]', [], ['https://[::1]/']],
+  ['an IPv6 entry with a leading zero', '[2001:0db8::1]', [], ['https://[2001:db8::1]/']],
+  ['an IPv6 entry compressed at another place', '[2001:db8::1:0:0:0]', [], ['https://[2001:db8:0:0:1::]/']],
   ['a punycode entry', 'xn--bcher-kva.example', ['https://xn--bcher-kva.example/', 'https://b\u00fccher.example/', 'https://B\u00dcCHER.example/'], ['https://bucher.example/']],
   ['a Unicode entry', 'b\u00fccher.example', [], ['https://b\u00fccher.example/', 'https://xn--bcher-kva.example/']]
 ]) {
@@ -238,6 +240,13 @@ for (const [name, entry, accepted, rejected] of [
     for (const input of rejected) rejectOne(validator, input, CODE.URL);
   });
 }
+
+test('url allowedHosts compares the host of another scheme as it is written', () => {
+  const allow = (entry) => t.url({ allowedProtocols: ['custom'], allowedHosts: [entry] });
+  assert.equal(parseOne(allow('127.1'), 'custom://127.1/'), 'custom://127.1/');
+  rejectOne(allow('127.0.0.1'), 'custom://127.1/', CODE.URL);
+  rejectOne(allow('xn--bcher-kva.example'), 'custom://b\u00fccher.example/', CODE.URL);
+});
 
 test('url rejects empty allowedHosts for every host', () => {
   rejectOne(t.url({ allowedHosts: [] }), 'https://example.com', CODE.URL);
