@@ -52,6 +52,22 @@ const DEFAULT_DOTENV_MAX_KEY_LENGTH = 256;
 const DEFAULT_DOTENV_MAX_VALUE_LENGTH = 65536;
 const MAX_SCHEMA_KEY_LENGTH = 256;
 
+function repeatsShorterText(text) {
+  for (let size = 1; size <= text.length / 2; size += 1) {
+    if (text.length % size === 0 && text.slice(size) === text.slice(0, -size)) return true;
+  }
+  return false;
+}
+
+function countsUp(text) {
+  for (let index = 0; index < text.length; index += 1) {
+    const digit = text.charCodeAt(index) - 48;
+    if (digit < 0 || digit > 9) return false;
+    if (index > 0 && digit !== (text.charCodeAt(index - 1) - 47) % 10) return false;
+  }
+  return text.length > 0;
+}
+
 function isPlainObject(value) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const proto = Object.getPrototypeOf(value);
@@ -352,7 +368,9 @@ function makeSecretValidator(optionsInput) {
     if (raw.length < minLength) invalid(CODE.SECRET, 'secret value is shorter than minLength');
     if (raw.length > maxLength) invalid(CODE.SECRET, 'secret value is longer than maxLength');
     const canonical = raw.toLowerCase().replace(/[\s_-]+/g, '');
-    if (placeholders.has(canonical)) invalid(CODE.SECRET, 'secret value is an obvious placeholder');
+    let end = canonical.length;
+    while (end > 0 && canonical[end - 1] >= '0' && canonical[end - 1] <= '9') end -= 1;
+    if (placeholders.has(canonical) || placeholders.has(canonical.slice(0, end))) invalid(CODE.SECRET, 'secret value is an obvious placeholder');
     let repeated = true;
     for (let index = 1; index < raw.length; index += 1) {
       if (raw[index] !== raw[0]) {
@@ -361,6 +379,10 @@ function makeSecretValidator(optionsInput) {
       }
     }
     if (repeated) invalid(CODE.SECRET, 'secret value is a repeated single character');
+    // Shorter values are only possible with an explicit minLength, and a random
+    // PIN can repeat by chance.
+    if (raw.length >= 16 && repeatsShorterText(canonical)) invalid(CODE.SECRET, 'secret value repeats a shorter text');
+    if (raw.length >= 16 && countsUp(canonical)) invalid(CODE.SECRET, 'secret value is a digit sequence');
     return new SecretString(raw);
   }
 
